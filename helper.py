@@ -3,10 +3,16 @@ from flask import session, jsonify, request
 from datetime import datetime, timedelta, timezone
 
 
-import datetime
+import datetime, re
 import json as j
 
 sessions_ = {"sessions": {}}
+
+
+EMAIL_RE = re.compile(r"[^@\s]+@[^@.\s]+(?:\.[^@.\s]+)+")
+
+def is_valid_email(email: str) -> bool:
+    return bool(EMAIL_RE.fullmatch(email.strip()))
 
 def isauthorized(func):
     @wraps(func)

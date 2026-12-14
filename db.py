@@ -1,6 +1,6 @@
 from functools import wraps
 from flask import session, jsonify
-from psycopg2.pool import SimpleConnectionPool
+from psycopg2.pool import SimpleConnectionPool, ThreadedConnectionPool
 from psycopg2 import errors
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
@@ -10,7 +10,7 @@ from helper import *
 
 import os, secrets, datetime
 
-pool = SimpleConnectionPool(minconn=1, maxconn=10, dsn=os.environ["DATABASE_URL"])
+pool = ThreadedConnectionPool(minconn=1, maxconn=10, dsn=os.environ["DATABASE_URL"])
 hash_passwrd = PasswordHasher()
 
 # ? Information and explaination
@@ -34,6 +34,15 @@ def register(json):
 
     if not (email and user and passwrd):
         return {"response": "no", "reason": "missing sign up details"}
+
+    if len(user) > 12:
+        return {"response": "no", "reason": f"username character limit is 12 you have {len(user)}"}
+
+    if len(passwrd) > 128:
+        return {"response": "no", "reason": "password character limit has been hit"}
+
+    if not (is_valid_email(email)):
+        return {"response": "no", "reason": "please enter in a valid email address"}
 
     conn = pool.getconn()
     try:
@@ -344,6 +353,15 @@ def user_creation(json): # ? this is where the users WITHIN the apps create thei
 
     if not (email and user and passwrd and token):
         return {"response": "no", "message": "missing register details"}
+    
+    if len(user) > 12:
+        return {"response": "no", "reason": f"username character limit is 12 you have {len(user)}"}
+
+    if len(passwrd) > 128:
+        return {"response": "no", "reason": "password character limit has been hit"}
+
+    if not (is_valid_email(email)):
+        return {"response": "no", "reason": "please enter in a valid email address"}
 
     conn = pool.getconn()
 
@@ -603,10 +621,10 @@ def view_audit(json):
             cur.execute(
                 "SELECT * FROM apps " \
                 "WHERE id = %s",
-                (app_id),
+                (app_id,)
             )
             rows = cur.fetchone()
-            if rows[1] != account_id:
+            if str(rows[1]) != str(account_id):
                 return {"response": "no", "message": "you do not own this application"}
 
             r = view_audit_log(cur, {"app_id": app_id, "page_number": page})
