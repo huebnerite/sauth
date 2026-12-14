@@ -277,6 +277,23 @@ def create_token(json):
                 "VALUES (%s, %s, %s, %s, %s, %s)",
                 (app_id, token_hash, token_prefix, plan_level, expire_date, created_at)
             )
+
+            audit_json = {
+                "actor_id": account_id,
+                "app_id": app_id,
+                "actor_type": "account",
+                "action": "token created",
+                "target_type": None,
+                "target_id": None,
+                "address": None,
+                "details": {
+                    "token_used": f"{token_prefix}...",
+                    "plan_level": plan_level,
+                    "expire_date": expire_date.strftime("%d/%m/%Y %H:%M:%S"),
+                    "created_at": created_at.strftime("%d/%m/%Y %H:%M:%S")
+                }
+            }
+            audit_log(cur, audit_json)
     except:
         return {"response": "no", "message": "error"}
     finally:
@@ -403,7 +420,7 @@ def user_creation(json): # ? this is where the users WITHIN the apps create thei
                             "target_id": None,
                             "address": ip_address,
                             "details": {
-                                "token_used": token,
+                                "token_used": token[:6],
                                 "username": user
                             }
                         }
